@@ -19,13 +19,30 @@ export async function onRequestGet(context) {
 
 export async function onRequestPost(context) {
   try {
+    const authHeader = context.request.headers.get('Authorization');
+    const expectedToken = `Bearer ${context.env.ADMIN_PASSWORD}`;
+
+    if (!context.env.ADMIN_PASSWORD || authHeader !== expectedToken) {
+      return new Response(JSON.stringify({ error: 'Não autorizado. Faça login novamente.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const sql = neon(context.env.DATABASE_URL);
     const body = await context.request.json();
     const { title, description, category, image_url, project_url, github_url, is_featured } = body;
 
+    if (!title || !description || !image_url) {
+      return new Response(JSON.stringify({ error: 'Campos obrigatórios ausentes.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const newProject = await sql`
       INSERT INTO projects (title, description, category, image_url, project_url, github_url, is_featured)
-      VALUES (${title}, ${description}, ${category || 'Sistemas'}, ${image_url}, ${project_url || null}, ${github_url || null}, ${is_featured || false})
+      VALUES (${title}, ${description}, ${category || 'Sistemas'}, ${image_url}, ${project_url || null}, ${github_url || null}, ${Boolean(is_featured)})
       RETURNING *
     `;
 

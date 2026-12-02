@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Loader2, Sparkles } from 'lucide-react';
 
-export default function AdminForm({ projectToEdit, onClose, onSuccess }) {
+export default function AdminForm({ projectToEdit, adminToken, onClose, onSuccess, onUnauthorized }) {
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
@@ -38,9 +38,17 @@ export default function AdminForm({ projectToEdit, onClose, onSuccess }) {
 
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`,
+        },
         body: JSON.stringify(formData),
       });
+
+      if (res.status === 401) {
+        if (onUnauthorized) onUnauthorized();
+        throw new Error('Sessão expirada ou senha inválida. Faça login novamente.');
+      }
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));

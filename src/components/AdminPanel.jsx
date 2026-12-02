@@ -1,8 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import AdminForm from './AdminForm';
-import { Plus, Edit2, Trash2, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import AdminLogin from './AdminLogin';
+import { Plus, Edit2, Trash2, ExternalLink, Loader2, Sparkles, LogOut } from 'lucide-react';
 
 export default function AdminPanel({ onProjectsUpdated }) {
+  const [adminToken, setAdminToken] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return sessionStorage.getItem('admin_token') || '';
+    }
+    return '';
+  });
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -25,8 +32,19 @@ export default function AdminPanel({ onProjectsUpdated }) {
   };
 
   useEffect(() => {
-    fetchProjects();
-  }, []);
+    if (adminToken) {
+      fetchProjects();
+    }
+  }, [adminToken]);
+
+  const handleLogout = () => {
+    sessionStorage.removeItem('admin_token');
+    setAdminToken('');
+  };
+
+  if (!adminToken) {
+    return <AdminLogin onLoginSuccess={(token) => setAdminToken(token)} />;
+  }
 
   const handleOpenCreate = () => {
     setProjectToEdit(null);
@@ -42,7 +60,19 @@ export default function AdminPanel({ onProjectsUpdated }) {
     if (!confirm('Tem certeza de que deseja excluir este projeto?')) return;
 
     try {
-      const res = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/projects/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${adminToken}`,
+        },
+      });
+
+      if (res.status === 401) {
+        handleLogout();
+        alert('Sessão expirada. Faça login novamente.');
+        return;
+      }
+
       if (res.ok) {
         fetchProjects();
       } else {
@@ -66,13 +96,24 @@ export default function AdminPanel({ onProjectsUpdated }) {
           </p>
         </div>
 
-        <button
-          onClick={handleOpenCreate}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-lg shadow-indigo-600/20 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Novo Projeto</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleOpenCreate}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-lg shadow-indigo-600/20 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Novo Projeto</span>
+          </button>
+
+          <button
+            onClick={handleLogout}
+            title="Sair do painel"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800 font-semibold text-xs rounded-xl transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span className="hidden sm:inline">Sair</span>
+          </button>
+        </div>
       </div>
 
       {/* Lista de Projetos no CRUD */}
@@ -157,8 +198,10 @@ export default function AdminPanel({ onProjectsUpdated }) {
       {isModalOpen && (
         <AdminForm
           projectToEdit={projectToEdit}
+          adminToken={adminToken}
           onClose={() => setIsModalOpen(false)}
           onSuccess={fetchProjects}
+          onUnauthorized={handleLogout}
         />
       )}
     </section>

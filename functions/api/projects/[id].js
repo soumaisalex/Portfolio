@@ -1,8 +1,21 @@
 // functions/api/projects/[id].js
 import { neon } from '@neondatabase/serverless';
 
+function isAuthorized(context) {
+  const authHeader = context.request.headers.get('Authorization');
+  const expectedToken = `Bearer ${context.env.ADMIN_PASSWORD}`;
+  return Boolean(context.env.ADMIN_PASSWORD && authHeader === expectedToken);
+}
+
 export async function onRequestPut(context) {
   try {
+    if (!isAuthorized(context)) {
+      return new Response(JSON.stringify({ error: 'Não autorizado. Faça login novamente.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const sql = neon(context.env.DATABASE_URL);
     const id = context.params.id;
     const body = await context.request.json();
@@ -49,6 +62,13 @@ export async function onRequestPut(context) {
 
 export async function onRequestDelete(context) {
   try {
+    if (!isAuthorized(context)) {
+      return new Response(JSON.stringify({ error: 'Não autorizado. Faça login novamente.' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const sql = neon(context.env.DATABASE_URL);
     const id = context.params.id;
     await sql`DELETE FROM projects WHERE id = ${id}`;
