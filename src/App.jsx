@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import ProjectCard from './components/ProjectCard';
+import AdminPanel from './components/AdminPanel';
 import { Layers, Terminal, Palette, Globe, Loader2 } from 'lucide-react';
 
 export default function App() {
@@ -153,14 +154,9 @@ export default function App() {
           </section>
         )}
 
-        {/* Tab Admin (Placeholder temporário até o desenvolvimento do formulário do CRUD) */}
+        {/* Tab Admin */}
         {activeTab === 'admin' && (
-          <section className="max-w-xl mx-auto py-12 text-center">
-            <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-2">Painel Administrativo</h2>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">
-              O gerenciador CRUD será carregado aqui no próximo passo.
-            </p>
-          </section>
+          <AdminPanel onProjectsUpdated={(updatedList) => setProjects(updatedList)} />
         )}
       </main>
 
