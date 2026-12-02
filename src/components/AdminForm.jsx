@@ -1,12 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Loader2, Sparkles } from 'lucide-react';
 
-export default function AdminForm({ projectToEdit, adminToken, onClose, onSuccess, onUnauthorized }) {
+export default function AdminForm({
+  projectToEdit,
+  categories = [],
+  adminToken,
+  onClose,
+  onSuccess,
+  onUnauthorized,
+}) {
+  const defaultCategory = categories.length > 0 ? categories[0].name : 'Sistemas';
+
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
-    category: 'Sistemas',
+    category: defaultCategory,
     image_url: '',
     project_url: '',
     github_url: '',
@@ -18,14 +27,19 @@ export default function AdminForm({ projectToEdit, adminToken, onClose, onSucces
       setFormData({
         title: projectToEdit.title || '',
         description: projectToEdit.description || '',
-        category: projectToEdit.category || 'Sistemas',
+        category: projectToEdit.category || defaultCategory,
         image_url: projectToEdit.image_url || '',
         project_url: projectToEdit.project_url || '',
         github_url: projectToEdit.github_url || '',
         is_featured: projectToEdit.is_featured || false,
       });
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        category: prev.category || defaultCategory,
+      }));
     }
-  }, [projectToEdit]);
+  }, [projectToEdit, defaultCategory]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -63,6 +77,15 @@ export default function AdminForm({ projectToEdit, adminToken, onClose, onSucces
       setLoading(false);
     }
   };
+
+  // Garante que a categoria atual do projeto apareça na lista mesmo se não estiver cadastrada
+  const categoryOptions = [...categories];
+  if (
+    formData.category &&
+    !categoryOptions.some((c) => c.name === formData.category)
+  ) {
+    categoryOptions.unshift({ id: 'current', name: formData.category });
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 transition-opacity">
@@ -102,14 +125,16 @@ export default function AdminForm({ projectToEdit, adminToken, onClose, onSucces
                 Categoria *
               </label>
               <select
+                required
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
-                <option value="Sistemas">Sistemas</option>
-                <option value="Sites">Sites</option>
-                <option value="Artes">Artes</option>
-                <option value="Outros">Outros</option>
+                {categoryOptions.map((cat) => (
+                  <option key={cat.id} value={cat.name}>
+                    {cat.name}
+                  </option>
+                ))}
               </select>
             </div>
 

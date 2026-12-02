@@ -1,9 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import ProjectCard from './components/ProjectCard';
 import AdminPanel from './components/AdminPanel';
-import { Layers, Terminal, Palette, Globe, Loader2 } from 'lucide-react';
+import { Layers, Terminal, Palette, Globe, Folder, Loader2 } from 'lucide-react';
+
+const CATEGORY_ICONS = {
+  Todos: Layers,
+  Sistemas: Terminal,
+  Sites: Globe,
+  Artes: Palette,
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('projects');
@@ -52,16 +59,33 @@ export default function App() {
     fetchProjects();
   }, []);
 
-  const categories = [
-    { name: 'Todos', icon: Layers },
-    { name: 'Sistemas', icon: Terminal },
-    { name: 'Sites', icon: Globe },
-    { name: 'Artes', icon: Palette },
-  ];
+  // Deriva apenas as categorias que possuem ao menos 1 projeto cadastrado
+  const availableCategories = useMemo(() => {
+    const uniqueNames = Array.from(
+      new Set(projects.map((p) => p.category).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b));
+
+    if (uniqueNames.length === 0) return [];
+
+    return ['Todos', ...uniqueNames].map((name) => ({
+      name,
+      icon: CATEGORY_ICONS[name] || Folder,
+    }));
+  }, [projects]);
+
+  // Se a categoria selecionada ficar sem itens após exclusão/edição, volta para 'Todos'
+  useEffect(() => {
+    if (
+      selectedCategory !== 'Todos' &&
+      !availableCategories.some((c) => c.name === selectedCategory)
+    ) {
+      setSelectedCategory('Todos');
+    }
+  }, [availableCategories, selectedCategory]);
 
   const filteredProjects = selectedCategory === 'Todos'
     ? projects
-    : projects.filter(p => p.category === selectedCategory);
+    : projects.filter((p) => p.category === selectedCategory);
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 font-sans pb-24 sm:pb-12 transition-colors">
@@ -93,29 +117,31 @@ export default function App() {
               </p>
             </section>
 
-            {/* Filtros por Categoria (Carrossel Horizontal no Mobile) */}
-            <section className="mb-8">
-              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
-                {categories.map((cat) => {
-                  const Icon = cat.icon;
-                  const isSelected = selectedCategory === cat.name;
-                  return (
-                    <button
-                      key={cat.name}
-                      onClick={() => setSelectedCategory(cat.name)}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all ${
-                        isSelected
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-md'
-                          : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{cat.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+            {/* Filtros por Categoria (exibe apenas categorias com projetos) */}
+            {availableCategories.length > 0 && (
+              <section className="mb-8">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                  {availableCategories.map((cat) => {
+                    const Icon = cat.icon;
+                    const isSelected = selectedCategory === cat.name;
+                    return (
+                      <button
+                        key={cat.name}
+                        onClick={() => setSelectedCategory(cat.name)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all ${
+                          isSelected
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-md'
+                            : 'bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5" />
+                        <span>{cat.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* Grid de Projetos */}
             {loading ? (
@@ -132,7 +158,7 @@ export default function App() {
             ) : (
               <div className="text-center py-16 bg-white dark:bg-zinc-900/50 rounded-3xl border border-zinc-200 dark:border-zinc-800">
                 <p className="text-zinc-500 dark:text-zinc-400 text-sm">
-                  Nenhum projeto encontrado nesta categoria.
+                  Nenhum projeto cadastrado ainda.
                 </p>
               </div>
             )}
