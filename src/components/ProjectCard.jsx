@@ -1,7 +1,24 @@
 import React from 'react';
 import { ExternalLink, Github, Sparkles } from 'lucide-react';
+import { trackEvent } from '../lib/analytics';
 
 export default function ProjectCard({ project }) {
+  const handleProjectClick = () => {
+    trackEvent({
+      eventType: 'project_click',
+      projectId: project.id,
+      categoryName: project.category,
+    });
+  };
+
+  const handleGithubClick = () => {
+    trackEvent({
+      eventType: 'github_click',
+      projectId: project.id,
+      categoryName: project.category,
+    });
+  };
+
   return (
     <article className="group bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between">
       <div>
@@ -45,6 +62,7 @@ export default function ProjectCard({ project }) {
             href={project.project_url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleProjectClick}
             className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold text-xs rounded-xl hover:bg-indigo-600 dark:hover:bg-indigo-400 dark:hover:text-zinc-950 transition-colors"
           >
             <span>Acessar Projeto</span>
@@ -57,6 +75,7 @@ export default function ProjectCard({ project }) {
             href={project.github_url}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={handleGithubClick}
             title="Ver código no GitHub"
             className="p-2.5 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border border-zinc-200 dark:border-zinc-800 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
           >

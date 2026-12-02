@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Header from './components/Header';
 import BottomNav from './components/BottomNav';
 import ProjectCard from './components/ProjectCard';
 import AdminPanel from './components/AdminPanel';
+import { trackEvent } from './lib/analytics';
 import { Layers, Terminal, Palette, Globe, Folder, Loader2 } from 'lucide-react';
 
 const CATEGORY_ICONS = {
@@ -17,6 +18,7 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState('Todos');
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
+  const pageViewTracked = useRef(false);
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== 'undefined') {
       return (
@@ -39,6 +41,14 @@ export default function App() {
   }, [isDark]);
 
   const toggleTheme = () => setIsDark(!isDark);
+
+  // Registra 1 visita ao carregar o portfólio
+  useEffect(() => {
+    if (!pageViewTracked.current) {
+      pageViewTracked.current = true;
+      trackEvent({ eventType: 'page_view' });
+    }
+  }, []);
 
   // Busca lista de projetos da API/Banco de Dados
   useEffect(() => {
@@ -82,6 +92,16 @@ export default function App() {
       setSelectedCategory('Todos');
     }
   }, [availableCategories, selectedCategory]);
+
+  const handleSelectCategory = (categoryName) => {
+    setSelectedCategory(categoryName);
+    if (categoryName !== 'Todos') {
+      trackEvent({
+        eventType: 'category_filter',
+        categoryName,
+      });
+    }
+  };
 
   const filteredProjects = selectedCategory === 'Todos'
     ? projects
@@ -127,7 +147,7 @@ export default function App() {
                     return (
                       <button
                         key={cat.name}
-                        onClick={() => setSelectedCategory(cat.name)}
+                        onClick={() => handleSelectCategory(cat.name)}
                         className={`flex items-center gap-2 px-4 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all ${
                           isSelected
                             ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-md'
