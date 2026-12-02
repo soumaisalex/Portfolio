@@ -11,6 +11,9 @@ import {
   LogOut,
   Tag,
   X,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
 } from 'lucide-react';
 
 export default function AdminPanel({ onProjectsUpdated }) {
@@ -25,6 +28,8 @@ export default function AdminPanel({ onProjectsUpdated }) {
   const [newCategoryName, setNewCategoryName] = useState('');
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [deletingCategoryId, setDeletingCategoryId] = useState(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [draggedIndex, setDraggedIndex] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [projectToEdit, setProjectToEdit] = useState(null);
@@ -68,6 +73,75 @@ export default function AdminPanel({ onProjectsUpdated }) {
   if (!adminToken) {
     return <AdminLogin onLoginSuccess={(token) => setAdminToken(token)} />;
   }
+
+  const persistOrder = async (reorderedList, previousList) => {
+    setProjects(reorderedList);
+    if (onProjectsUpdated) onProjectsUpdated(reorderedList);
+    setSavingOrder(true);
+
+    try {
+      const res = await fetch('/api/projects/reorder', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({
+          orderedIds: reorderedList.map((p) => p.id),
+        }),
+      });
+
+      if (res.status === 401) {
+        handleLogout();
+        alert('Sessão expirada. Faça login novamente.');
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error('Erro ao salvar nova ordem');
+      }
+    } catch (err) {
+      setProjects(previousList);
+      if (onProjectsUpdated) onProjectsUpdated(previousList);
+      alert(err.message || 'Não foi possível salvar a ordem.');
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const handleMoveProject = (index, direction) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= projects.length) return;
+
+    const previousList = [...projects];
+    const updatedList = [...projects];
+    const [moved] = updatedList.splice(index, 1);
+    updatedList.splice(targetIndex, 0, moved);
+
+    persistOrder(updatedList, previousList);
+  };
+
+  const handleDragStart = (index) => {
+    setDraggedIndex(index);
+  };
+
+  const handleDragOver = (e, index) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === index) return;
+
+    const updatedList = [...projects];
+    const [draggedItem] = updatedList.splice(draggedIndex, 1);
+    updatedList.splice(index, 0, draggedItem);
+
+    setDraggedIndex(index);
+    setProjects(updatedList);
+  };
+
+  const handleDragEnd = () => {
+    if (draggedIndex === null) return;
+    setDraggedIndex(null);
+    persistOrder(projects, projects);
+  };
 
   const handleCreateCategory = async (e) => {
     e.preventDefault();
@@ -188,7 +262,7 @@ export default function AdminPanel({ onProjectsUpdated }) {
             Painel de Gerenciamento
           </h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-            Gerencie suas categorias e os projetos exibidos no portfólio.
+            Gerencie suas categorias e reordene ou edite os projetos exibidos.
           </p>
         </div>
 
@@ -286,11 +360,22 @@ export default function AdminPanel({ onProjectsUpdated }) {
         </div>
       </div>
 
-      {/* Lista de Projetos no CRUD */}
+      {/* Lista de Projetos no CRUD com Ordenação */}
       <div>
-        <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mb-3">
-          Projetos Cadastrados ({projects.length})
-        </h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+            Ordem de Exibição ({projects.length})
+          </h3>
+          {savingOrder ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+              <Loader2 className="w-3 h-3 animate-spin" /> Salvando ordem...
+            </span>
+          ) : (
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              Use as setas ou arraste para reordenar
+            </span>
+          )}
+        </div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
@@ -299,12 +384,28 @@ export default function AdminPanel({ onProjectsUpdated }) {
           </div>
         ) : projects.length > 0 ? (
           <div className="space-y-3">
-            {projects.map((project) => (
+            {projects.map((project, index) => (
               <div
                 key={project.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm gap-4 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
+                draggable
+                onDragStart={() => handleDragStart(index)}
+                onDragOver={(e) => handleDragOver(e, index)}
+                onDragEnd={handleDragEnd}
+                className={`flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-white dark:bg-zinc-900 border rounded-2xl shadow-sm gap-4 transition-all ${
+                  draggedIndex === index
+                    ? 'border-indigo-500 ring-2 ring-indigo-500/20 opacity-80'
+                    : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                }`}
               >
                 <div className="flex items-center gap-3">
+                  {/* Indicador de posição e arraste */}
+                  <div className="flex items-center gap-1 text-zinc-400 dark:text-zinc-600 cursor-grab active:cursor-grabbing select-none">
+                    <GripVertical className="w-4 h-4 hidden sm:block" />
+                    <span className="w-5 text-center text-xs font-bold text-zinc-400 dark:text-zinc-500">
+                      {index + 1}º
+                    </span>
+                  </div>
+
                   <img
                     src={project.image_url}
                     alt={project.title}
@@ -330,33 +431,57 @@ export default function AdminPanel({ onProjectsUpdated }) {
                   </div>
                 </div>
 
-                {/* Botões de Ação */}
-                <div className="flex items-center justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100 dark:border-zinc-800">
-                  {project.project_url && (
-                    <a
-                      href={project.project_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
-                      title="Ver online"
+                {/* Botões de Ordenação e Ação */}
+                <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100 dark:border-zinc-800">
+                  {/* Controles de Ordem (Mobile-friendly) */}
+                  <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800/80 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveProject(index, -1)}
+                      disabled={index === 0 || savingOrder}
+                      title="Mover para cima"
+                      className="p-1.5 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
                     >
-                      <ExternalLink className="w-4 h-4" />
-                    </a>
-                  )}
-                  <button
-                    onClick={() => handleOpenEdit(project)}
-                    className="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition-colors"
-                    title="Editar projeto"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteProject(project.id)}
-                    className="p-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors"
-                    title="Excluir projeto"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveProject(index, 1)}
+                      disabled={index === projects.length - 1 || savingOrder}
+                      title="Mover para baixo"
+                      className="p-1.5 text-zinc-600 dark:text-zinc-300 hover:bg-white dark:hover:bg-zinc-700 rounded-lg transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {project.project_url && (
+                      <a
+                        href={project.project_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-lg transition-colors"
+                        title="Ver online"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    )}
+                    <button
+                      onClick={() => handleOpenEdit(project)}
+                      className="p-2 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition-colors"
+                      title="Editar projeto"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteProject(project.id)}
+                      className="p-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors"
+                      title="Excluir projeto"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}

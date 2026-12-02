@@ -4,8 +4,11 @@ import { neon } from '@neondatabase/serverless';
 export async function onRequestGet(context) {
   try {
     const sql = neon(context.env.DATABASE_URL);
-    const projects = await sql`SELECT * FROM projects ORDER BY created_at DESC`;
-    
+    const projects = await sql`
+      SELECT * FROM projects
+      ORDER BY display_order ASC, created_at DESC
+    `;
+
     return new Response(JSON.stringify(projects), {
       headers: { 'Content-Type': 'application/json' },
     });
@@ -40,9 +43,12 @@ export async function onRequestPost(context) {
       });
     }
 
+    // Coloca o novo projeto na posição 0 (topo) e desloca os demais para baixo
+    await sql`UPDATE projects SET display_order = display_order + 1`;
+
     const newProject = await sql`
-      INSERT INTO projects (title, description, category, image_url, project_url, github_url, is_featured)
-      VALUES (${title}, ${description}, ${category || 'Sistemas'}, ${image_url}, ${project_url || null}, ${github_url || null}, ${Boolean(is_featured)})
+      INSERT INTO projects (title, description, category, image_url, project_url, github_url, is_featured, display_order)
+      VALUES (${title}, ${description}, ${category || 'Sistemas'}, ${image_url}, ${project_url || null}, ${github_url || null}, ${Boolean(is_featured)}, 0)
       RETURNING *
     `;
 
